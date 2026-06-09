@@ -1,0 +1,629 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Blynk IoT Dashboard</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@2.44.0/tabler-icons.min.css">
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Segoe UI', system-ui, sans-serif;
+      min-height: 100vh;
+      background: linear-gradient(135deg, #0f0c29 0%, #302b63 50%, #24243e 100%);
+      display: flex;
+      align-items: flex-start;
+      justify-content: center;
+      padding: 2rem 1rem;
+    }
+
+    .container {
+      width: 100%;
+      max-width: 900px;
+    }
+
+    /* Ambient blobs */
+    .blob {
+      position: fixed;
+      border-radius: 50%;
+      pointer-events: none;
+      z-index: 0;
+    }
+    .blob-1 {
+      width: 500px; height: 500px;
+      background: radial-gradient(circle, rgba(83,74,183,0.2) 0%, transparent 70%);
+      top: -150px; left: -150px;
+    }
+    .blob-2 {
+      width: 400px; height: 400px;
+      background: radial-gradient(circle, rgba(29,158,117,0.18) 0%, transparent 70%);
+      bottom: -100px; right: -100px;
+    }
+    .blob-3 {
+      width: 300px; height: 300px;
+      background: radial-gradient(circle, rgba(212,83,126,0.12) 0%, transparent 70%);
+      top: 40%; left: 60%;
+    }
+
+    /* Header */
+    .header {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      margin-bottom: 1.75rem;
+      position: relative;
+      z-index: 1;
+    }
+    .logo {
+      width: 48px; height: 48px;
+      border-radius: 14px;
+      background: linear-gradient(135deg, #534AB7, #1D9E75);
+      display: flex; align-items: center; justify-content: center;
+      font-size: 26px;
+      box-shadow: 0 6px 24px rgba(83,74,183,0.5);
+      flex-shrink: 0;
+    }
+    .header-text h1 { font-size: 22px; font-weight: 600; color: #fff; }
+    .header-text p  { font-size: 12px; color: rgba(255,255,255,0.45); margin-top: 3px; font-family: monospace; }
+    .header-right {
+      margin-left: auto;
+      display: flex; align-items: center; gap: 8px;
+    }
+    .online-dot {
+      width: 10px; height: 10px; border-radius: 50%;
+      background: #1D9E75;
+      box-shadow: 0 0 10px #1D9E75;
+      animation: blink 2s infinite;
+    }
+    @keyframes blink { 0%,100%{opacity:1;} 50%{opacity:0.3;} }
+    .online-label { font-size: 13px; color: rgba(255,255,255,0.55); }
+
+    /* Grid */
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(270px, 1fr));
+      gap: 1rem;
+      position: relative;
+      z-index: 1;
+    }
+    .card-full { grid-column: 1 / -1; }
+
+    /* Card */
+    .card {
+      background: rgba(255,255,255,0.06);
+      border: 1px solid rgba(255,255,255,0.1);
+      border-radius: 18px;
+      padding: 1.25rem 1.4rem;
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      transition: border-color 0.25s, transform 0.25s, box-shadow 0.25s;
+    }
+    .card:hover {
+      border-color: rgba(255,255,255,0.22);
+      transform: translateY(-3px);
+      box-shadow: 0 12px 40px rgba(0,0,0,0.3);
+    }
+
+    /* Card header */
+    .card-head {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 1.1rem;
+    }
+    .card-icon {
+      width: 38px; height: 38px;
+      border-radius: 11px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 19px;
+      flex-shrink: 0;
+    }
+    .icon-purple { background: rgba(83,74,183,0.3);  color: #AFA9EC; }
+    .icon-amber  { background: rgba(186,117,23,0.3); color: #FAC775; }
+    .icon-teal   { background: rgba(29,158,117,0.3); color: #5DCAA5; }
+    .icon-coral  { background: rgba(216,90,48,0.3);  color: #F0997B; }
+    .icon-pink   { background: rgba(212,83,126,0.3); color: #ED93B1; }
+
+    .card-meta { flex: 1; min-width: 0; }
+    .card-pin  { font-size: 11px; color: rgba(255,255,255,0.4); }
+    .card-name { font-size: 15px; font-weight: 600; color: rgba(255,255,255,0.92); }
+
+    .badge {
+      font-size: 10px; font-weight: 600;
+      padding: 3px 9px; border-radius: 20px;
+      flex-shrink: 0;
+    }
+    .badge-v0 { background: rgba(83,74,183,0.35);  color: #CEC BF6; color: #AFA9EC; }
+    .badge-v1 { background: rgba(29,158,117,0.35); color: #5DCAA5; }
+    .badge-v2 { background: rgba(186,117,23,0.35); color: #FAC775; }
+    .badge-v3 { background: rgba(216,90,48,0.35);  color: #F0997B; }
+    .badge-v4 { background: rgba(212,83,126,0.35); color: #ED93B1; }
+
+    /* API message */
+    .api-msg {
+      font-size: 11px;
+      min-height: 18px;
+      margin-top: 8px;
+      transition: color 0.2s;
+    }
+
+    /* ── V0: Toggle ── */
+    .toggle-row { display: flex; align-items: center; gap: 18px; }
+    .toggle {
+      position: relative; width: 68px; height: 36px;
+      flex-shrink: 0;
+    }
+    .toggle input { opacity: 0; width: 0; height: 0; }
+    .track {
+      position: absolute; inset: 0;
+      background: rgba(255,255,255,0.1);
+      border: 1px solid rgba(255,255,255,0.18);
+      border-radius: 36px;
+      cursor: pointer;
+      transition: background 0.3s, border-color 0.3s;
+    }
+    .track::before {
+      content: '';
+      position: absolute;
+      width: 28px; height: 28px;
+      left: 3px; top: 3px;
+      background: rgba(255,255,255,0.75);
+      border-radius: 50%;
+      transition: transform 0.3s, background 0.3s;
+    }
+    .toggle input:checked + .track {
+      background: linear-gradient(135deg, #534AB7, #1D9E75);
+      border-color: transparent;
+    }
+    .toggle input:checked + .track::before {
+      transform: translateX(32px);
+      background: #fff;
+    }
+    .toggle-info .state  { font-size: 24px; font-weight: 600; color: #fff; }
+    .toggle-info .hint   { font-size: 12px; color: rgba(255,255,255,0.38); margin-top: 2px; }
+
+    /* ── V2: Slider ── */
+    .val-row { display: flex; align-items: baseline; gap: 4px; margin-bottom: 12px; }
+    .big-val  { font-size: 34px; font-weight: 600; color: #FAC775; }
+    .big-unit { font-size: 13px; color: rgba(255,255,255,0.4); }
+
+    input[type=range].styled {
+      -webkit-appearance: none; appearance: none;
+      width: 100%; height: 6px;
+      border-radius: 3px;
+      background: rgba(255,255,255,0.1);
+      outline: none; cursor: pointer;
+    }
+    input[type=range].styled::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      width: 22px; height: 22px; border-radius: 50%;
+      background: linear-gradient(135deg, #FAC775, #EF9F27);
+      box-shadow: 0 0 12px rgba(239,159,39,0.65);
+      cursor: pointer;
+    }
+    input[type=range].styled::-moz-range-thumb {
+      width: 22px; height: 22px; border-radius: 50%; border: none;
+      background: linear-gradient(135deg, #FAC775, #EF9F27);
+      box-shadow: 0 0 12px rgba(239,159,39,0.65);
+    }
+    .range-labels { display: flex; justify-content: space-between; font-size: 11px; color: rgba(255,255,255,0.28); margin-top: 5px; }
+
+    /* brightness preview */
+    .brightness-bar {
+      height: 8px; border-radius: 4px; margin-top: 10px;
+      background: linear-gradient(to right, #1a1a2e, #FAC775, #fff);
+      position: relative; overflow: hidden;
+    }
+    .brightness-cover {
+      position: absolute; top: 0; right: 0; bottom: 0;
+      background: rgba(15,12,41,0.85);
+      transition: width 0.15s;
+    }
+
+    /* ── V1: LED ── */
+    .led-row { display: flex; align-items: center; gap: 16px; }
+    .led-bulb {
+      width: 56px; height: 56px; border-radius: 50%;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 26px;
+      transition: all 0.4s;
+      flex-shrink: 0;
+    }
+    .led-off { background: rgba(255,255,255,0.06); }
+    .led-on  {
+      background: rgba(29,158,117,0.25);
+      box-shadow: 0 0 24px rgba(29,158,117,0.6), 0 0 48px rgba(29,158,117,0.3);
+    }
+    .led-text .state { font-size: 18px; font-weight: 600; transition: color 0.3s; }
+    .led-text .hint  { font-size: 12px; color: rgba(255,255,255,0.38); margin-top: 2px; }
+    .state-on  { color: #5DCAA5; }
+    .state-off { color: rgba(255,255,255,0.3); }
+    .led-btns { display: flex; gap: 8px; margin-top: 12px; }
+    .btn-led {
+      flex: 1; padding: 8px 0; border-radius: 9px;
+      border: 1px solid rgba(255,255,255,0.14);
+      background: rgba(255,255,255,0.06);
+      color: rgba(255,255,255,0.7);
+      font-size: 13px; cursor: pointer;
+      transition: all 0.2s;
+      display: flex; align-items: center; justify-content: center; gap: 5px;
+    }
+    .btn-led:hover { background: rgba(255,255,255,0.12); }
+    .btn-led.act-on  { background: rgba(29,158,117,0.3); border-color: #1D9E75; color: #5DCAA5; }
+    .btn-led.act-off { background: rgba(216,90,48,0.3);  border-color: #D85A30; color: #F0997B; }
+
+    /* ── V3: Gauge ── */
+    .gauge-center { display: flex; flex-direction: column; align-items: center; }
+    .gauge-svg { width: 180px; height: 110px; }
+    .gauge-numrow { text-align: center; margin-top: -2px; }
+    .gauge-num  { font-size: 30px; font-weight: 600; color: #F0997B; }
+    .gauge-unit { font-size: 13px; color: rgba(255,255,255,0.4); }
+    .gauge-range-txt { font-size: 11px; color: rgba(255,255,255,0.28); margin-top: 2px; }
+    .input-row {
+      display: flex; gap: 8px; margin-top: 12px; width: 100%;
+    }
+    input[type=number].num-input {
+      flex: 1; background: rgba(255,255,255,0.07);
+      border: 1px solid rgba(255,255,255,0.15); border-radius: 9px;
+      padding: 8px 12px; color: #fff; font-size: 14px; text-align: center;
+      outline: none; transition: border-color 0.2s;
+    }
+    input[type=number].num-input:focus { border-color: rgba(216,90,48,0.55); }
+
+    /* ── V4: Label ── */
+    input[type=text].txt-input {
+      flex: 1; background: rgba(255,255,255,0.07);
+      border: 1px solid rgba(255,255,255,0.15); border-radius: 9px;
+      padding: 9px 14px; color: #fff; font-size: 14px;
+      outline: none; transition: border-color 0.2s;
+      min-width: 0;
+    }
+    input[type=text].txt-input:focus { border-color: rgba(212,83,126,0.55); }
+    input[type=text].txt-input::placeholder { color: rgba(255,255,255,0.25); }
+
+    .label-preview {
+      margin-top: 10px;
+      padding: 10px 14px; border-radius: 10px;
+      background: rgba(212,83,126,0.1);
+      border: 1px solid rgba(212,83,126,0.3);
+    }
+    .label-preview-title { font-size: 11px; color: rgba(255,255,255,0.35); margin-bottom: 5px; }
+    .label-preview-val   { font-size: 15px; color: #ED93B1; word-break: break-all; }
+
+    /* Shared buttons */
+    .btn-send {
+      padding: 8px 16px; border-radius: 9px;
+      border: 1px solid rgba(216,90,48,0.5);
+      background: rgba(216,90,48,0.2);
+      color: #F0997B; font-size: 13px; cursor: pointer;
+      white-space: nowrap; transition: all 0.2s;
+      display: flex; align-items: center; gap: 5px;
+    }
+    .btn-send:hover { background: rgba(216,90,48,0.38); }
+
+    .btn-pink-send {
+      padding: 9px 16px; border-radius: 9px;
+      border: 1px solid rgba(212,83,126,0.5);
+      background: rgba(212,83,126,0.2);
+      color: #ED93B1; font-size: 13px; cursor: pointer;
+      white-space: nowrap; transition: all 0.2s;
+      display: flex; align-items: center; gap: 5px;
+    }
+    .btn-pink-send:hover { background: rgba(212,83,126,0.38); }
+
+    /* Footer */
+    .footer {
+      text-align: center; font-size: 11px;
+      color: rgba(255,255,255,0.2);
+      margin-top: 1.5rem;
+      position: relative; z-index: 1;
+    }
+
+    /* Utility */
+    .msg-ok  { color: rgba(93,202,165,0.85); }
+    .msg-err { color: rgba(240,153,123,0.85); }
+  </style>
+</head>
+<body>
+
+  <div class="blob blob-1"></div>
+  <div class="blob blob-2"></div>
+  <div class="blob blob-3"></div>
+
+  <div class="container">
+
+    <!-- Header -->
+    <div class="header">
+      <div class="logo">⚡</div>
+      <div class="header-text">
+        <h1>Blynk IoT Dashboard</h1>
+        <p>token: 83r2NkQ8Vs_vd4ADbd8CeKFON1Py3eKC</p>
+      </div>
+      <div class="header-right">
+        <div class="online-dot"></div>
+        <span class="online-label">Online</span>
+      </div>
+    </div>
+
+    <!-- Cards Grid -->
+    <div class="grid">
+
+      <!-- V0: Button Toggle -->
+      <div class="card">
+        <div class="card-head">
+          <div class="card-icon icon-purple">
+            <i class="ti ti-toggle-right"></i>
+          </div>
+          <div class="card-meta">
+            <div class="card-pin">Virtual Pin V0</div>
+            <div class="card-name">ปุ่มเปิด/ปิด</div>
+          </div>
+          <span class="badge badge-v0">Button</span>
+        </div>
+        <div class="toggle-row">
+          <label class="toggle" aria-label="ปุ่มเปิดปิด">
+            <input type="checkbox" id="v0toggle">
+            <span class="track"></span>
+          </label>
+          <div class="toggle-info">
+            <div class="state" id="v0state">OFF</div>
+            <div class="hint">int 0 – 1</div>
+          </div>
+        </div>
+        <div class="api-msg" id="v0msg"></div>
+      </div>
+
+      <!-- V2: Slider -->
+      <div class="card">
+        <div class="card-head">
+          <div class="card-icon icon-amber">
+            <i class="ti ti-brightness"></i>
+          </div>
+          <div class="card-meta">
+            <div class="card-pin">Virtual Pin V2</div>
+            <div class="card-name">ปรับค่าแสง</div>
+          </div>
+          <span class="badge badge-v2">Slider</span>
+        </div>
+        <div class="val-row">
+          <span class="big-val" id="v2val">128</span>
+          <span class="big-unit">/ 255</span>
+        </div>
+        <input type="range" class="styled" min="0" max="255" value="128" id="v2slider" step="1">
+        <div class="range-labels"><span>0</span><span>128</span><span>255</span></div>
+        <div class="brightness-bar" style="margin-top:10px;">
+          <div class="brightness-cover" id="v2cover" style="width:50%;"></div>
+        </div>
+        <div class="api-msg" id="v2msg"></div>
+      </div>
+
+      <!-- V1: LED Status -->
+      <div class="card">
+        <div class="card-head">
+          <div class="card-icon icon-teal">
+            <i class="ti ti-circle-filled"></i>
+          </div>
+          <div class="card-meta">
+            <div class="card-pin">Virtual Pin V1</div>
+            <div class="card-name">สถานะการทำงาน</div>
+          </div>
+          <span class="badge badge-v1">LED</span>
+        </div>
+        <div class="led-row">
+          <div class="led-bulb led-off" id="v1bulb">💡</div>
+          <div class="led-text">
+            <div class="state state-off" id="v1status">ปิดอยู่</div>
+            <div class="hint">int 0 – 1</div>
+          </div>
+        </div>
+        <div class="led-btns">
+          <button class="btn-led" id="v1on"  onclick="setLED(1)">
+            <i class="ti ti-player-play"></i> เปิด (1)
+          </button>
+          <button class="btn-led" id="v1off" onclick="setLED(0)">
+            <i class="ti ti-player-stop"></i> ปิด (0)
+          </button>
+        </div>
+        <div class="api-msg" id="v1msg"></div>
+      </div>
+
+      <!-- V3: Gauge -->
+      <div class="card">
+        <div class="card-head">
+          <div class="card-icon icon-coral">
+            <i class="ti ti-temperature"></i>
+          </div>
+          <div class="card-meta">
+            <div class="card-pin">Virtual Pin V3</div>
+            <div class="card-name">ค่าอุณหภูมิ</div>
+          </div>
+          <span class="badge badge-v3">Gauge</span>
+        </div>
+        <div class="gauge-center">
+          <svg class="gauge-svg" viewBox="0 0 180 110">
+            <defs>
+              <linearGradient id="gGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+                <stop offset="0%"   stop-color="#534AB7"/>
+                <stop offset="50%"  stop-color="#EF9F27"/>
+                <stop offset="100%" stop-color="#E24B4A"/>
+              </linearGradient>
+            </defs>
+            <!-- Track -->
+            <path d="M 22 96 A 68 68 0 0 1 158 96"
+              fill="none" stroke="rgba(255,255,255,0.08)"
+              stroke-width="12" stroke-linecap="round"/>
+            <!-- Fill arc -->
+            <path id="v3arc"
+              d="M 22 96 A 68 68 0 0 1 158 96"
+              fill="none" stroke="url(#gGrad)"
+              stroke-width="12" stroke-linecap="round"
+              stroke-dasharray="0 214"/>
+            <!-- Needle dot -->
+            <circle id="v3needle" cx="22" cy="96" r="6" fill="#F0997B"/>
+          </svg>
+          <div class="gauge-numrow">
+            <span class="gauge-num" id="v3val">55</span>
+            <span class="gauge-unit"> °C</span>
+            <div class="gauge-range-txt">min 0 – max 100</div>
+          </div>
+        </div>
+        <div class="input-row">
+          <input type="number" class="num-input" id="v3input" min="0" max="100" value="55" placeholder="0 – 100">
+          <button class="btn-send" onclick="sendGauge()">
+            <i class="ti ti-send"></i> ส่ง
+          </button>
+        </div>
+        <div class="api-msg" id="v3msg"></div>
+      </div>
+
+      <!-- V4: Label (full width) -->
+      <div class="card card-full">
+        <div class="card-head">
+          <div class="card-icon icon-pink">
+            <i class="ti ti-message-2"></i>
+          </div>
+          <div class="card-meta">
+            <div class="card-pin">Virtual Pin V4</div>
+            <div class="card-name">การตอบกลับ</div>
+          </div>
+          <span class="badge badge-v4">Label</span>
+        </div>
+        <div class="input-row">
+          <input type="text" class="txt-input" id="v4input" placeholder="พิมพ์ข้อความที่ต้องการส่ง...">
+          <button class="btn-pink-send" onclick="sendLabel()">
+            <i class="ti ti-send"></i> ส่ง
+          </button>
+        </div>
+        <div class="label-preview">
+          <div class="label-preview-title">ข้อความที่ส่งล่าสุด</div>
+          <div class="label-preview-val" id="v4display">Hello</div>
+        </div>
+        <div class="api-msg" id="v4msg"></div>
+      </div>
+
+    </div><!-- /grid -->
+
+    <div class="footer">
+      Blynk Cloud HTTP API &nbsp;·&nbsp; blynk.cloud &nbsp;·&nbsp; 2024
+    </div>
+  </div>
+
+  <script>
+    const TOKEN = '83r2NkQ8Vs_vd4ADbd8CeKFON1Py3eKC';
+    const BASE   = 'https://blynk.cloud/external/api';
+
+    /* ── Utility ── */
+    function showMsg(id, text, ok) {
+      const el = document.getElementById(id);
+      if (!el) return;
+      el.textContent = text;
+      el.className = 'api-msg ' + (ok ? 'msg-ok' : 'msg-err');
+      clearTimeout(el._t);
+      el._t = setTimeout(() => { el.textContent = ''; el.className = 'api-msg'; }, 4000);
+    }
+
+    async function blynkUpdate(pin, val, msgId) {
+      try {
+        const url = `${BASE}/update?token=${TOKEN}&${pin}=${val}`;
+        const res = await fetch(url);
+        if (res.ok) {
+          showMsg(msgId, `✓ ${pin} = ${decodeURIComponent(val)} ส่งสำเร็จ`, true);
+        } else {
+          showMsg(msgId, `✗ HTTP ${res.status} – ${res.statusText}`, false);
+        }
+      } catch (e) {
+        showMsg(msgId, '✗ เชื่อมต่อไม่ได้ (CORS หรือ network error)', false);
+      }
+    }
+
+    /* ── V0: Toggle Button ── */
+    document.getElementById('v0toggle').addEventListener('change', function () {
+      const v = this.checked ? 1 : 0;
+      document.getElementById('v0state').textContent = v ? 'ON' : 'OFF';
+      blynkUpdate('V0', v, 'v0msg');
+    });
+
+    /* ── V2: Brightness Slider ── */
+    let v2timer;
+    document.getElementById('v2slider').addEventListener('input', function () {
+      const v = parseInt(this.value);
+      document.getElementById('v2val').textContent = v;
+      // Brightness bar: 0 = dark, 255 = bright
+      const pct = ((255 - v) / 255 * 100).toFixed(1);
+      document.getElementById('v2cover').style.width = pct + '%';
+      clearTimeout(v2timer);
+      v2timer = setTimeout(() => blynkUpdate('V2', v, 'v2msg'), 400);
+    });
+
+    /* ── V1: LED Status ── */
+    function setLED(v) {
+      const bulb = document.getElementById('v1bulb');
+      const st   = document.getElementById('v1status');
+      const btnOn  = document.getElementById('v1on');
+      const btnOff = document.getElementById('v1off');
+
+      if (v === 1) {
+        bulb.className = 'led-bulb led-on';
+        st.textContent  = 'กำลังทำงาน';
+        st.className    = 'state state-on';
+        btnOn.className  = 'btn-led act-on';
+        btnOff.className = 'btn-led';
+      } else {
+        bulb.className = 'led-bulb led-off';
+        st.textContent  = 'ปิดอยู่';
+        st.className    = 'state state-off';
+        btnOn.className  = 'btn-led';
+        btnOff.className = 'btn-led act-off';
+      }
+      blynkUpdate('V1', v, 'v1msg');
+    }
+
+    /* ── V3: Gauge ── */
+    const GAUGE_TOTAL = 214; // arc length (approx π × r = π × 68)
+
+    function drawGauge(val) {
+      const clamped = Math.min(100, Math.max(0, val));
+      const pct     = clamped / 100;
+      const filled  = pct * GAUGE_TOTAL;
+
+      document.getElementById('v3arc')
+        .setAttribute('stroke-dasharray', `${filled.toFixed(1)} ${(GAUGE_TOTAL - filled).toFixed(1)}`);
+
+      // Needle position along the arc (semi-circle from left to right)
+      const angle = Math.PI - pct * Math.PI;
+      const cx = 90 + 68 * Math.cos(angle);
+      const cy = 96 - 68 * Math.sin(angle);
+      const needle = document.getElementById('v3needle');
+      needle.setAttribute('cx', cx.toFixed(2));
+      needle.setAttribute('cy', cy.toFixed(2));
+    }
+    drawGauge(55);
+
+    function sendGauge() {
+      const raw = parseInt(document.getElementById('v3input').value);
+      const val = isNaN(raw) ? 0 : Math.min(100, Math.max(0, raw));
+      document.getElementById('v3input').value = val;
+      document.getElementById('v3val').textContent = val;
+      drawGauge(val);
+      blynkUpdate('V3', val, 'v3msg');
+    }
+
+    document.getElementById('v3input').addEventListener('keydown', function (e) {
+      if (e.key === 'Enter') sendGauge();
+    });
+
+    /* ── V4: Label ── */
+    function sendLabel() {
+      const txt = document.getElementById('v4input').value.trim();
+      if (!txt) return;
+      document.getElementById('v4display').textContent = txt;
+      blynkUpdate('V4', encodeURIComponent(txt), 'v4msg');
+    }
+
+    document.getElementById('v4input').addEventListener('keydown', function (e) {
+      if (e.key === 'Enter') sendLabel();
+    });
+  </script>
+</body>
+</html>
